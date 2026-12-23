@@ -22,7 +22,7 @@ The **`stackstorm-3`** GitHub organization maintains an upstream-ahead fork of S
 | `stackstorm-3/st2packaging-dockerfiles` | `StackStorm/st2packaging-dockerfiles` | Dockerfiles for `packagingbuild`, `packagingtest`, and `packagingrunner` images. |
 | `stackstorm-3/st2-dockerfiles` | `StackStorm/st2-dockerfiles` | One-service-per-container Dockerfiles used by K8s & Docker Compose. |
 | `stackstorm-3/st2packs-dockerfiles` | `StackStorm/st2packs-dockerfiles` | Dockerfiles for `st2packs-builder` and `st2packs-runner`. |
-| `stackstorm-3/stackstorm-k8s` | `StackStorm/stackstorm-k8s` | Kubernetes Helm chart (formerly `stackstorm-ha`). |
+| `stackstorm-3/stackstorm-k8s` | `StackStorm/stackstorm-k8s` | Kubernetes Helm chart (formerly `stackstorm-ha`); includes merged `StackStorm/stackstorm-k8s#440` (`deps_fix`). |
 | `stackstorm-3/st2web` | `StackStorm/st2web` | StackStorm Web UI. |
 | `stackstorm-3/st2-docker` | `StackStorm/st2-docker` | Docker Compose deployment repo. |
 | `stackstorm-3/agents` | *(original)* | Publishes this `AGENTS.md` project guide for future agents. |
