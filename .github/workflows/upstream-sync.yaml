@@ -1,0 +1,43 @@
+name: Upstream Sync
+
+on:
+  schedule:
+    # Daily at 06:00 UTC
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      auto_merge:
+        description: 'Auto-merge clean upstream PRs (set false to leave PRs open for manual review)'
+        required: true
+        default: true
+        type: boolean
+      repo:
+        description: 'Optional single repo name to sync (leave empty for all stackstorm-3 repos)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  upstream-sync:
+    name: Sync StackStorm-3 forks with upstream
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout agents repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run upstream sync
+        env:
+          STACKSTORM3_SYNC_TOKEN: ${{ secrets.STACKSTORM3_SYNC_TOKEN }}
+          AUTO_MERGE: ${{ github.event_name != 'workflow_dispatch' || inputs.auto_merge }}
+          ONLY_REPO: ${{ inputs.repo || '' }}
+        run: |
+          python3 scripts/upstream_sync.py

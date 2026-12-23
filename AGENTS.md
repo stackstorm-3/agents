@@ -67,6 +67,10 @@ To clearly distinguish `stackstorm-3` builds from upstream StackStorm releases w
   - `Test` (`.github/workflows/test.yaml`): Pants unit, pack, integration, cluster, and self-check tests across Python 3.10–3.12 (uses `lockfiles/st2.lock`).
   - `Lint` (`.github/workflows/lint.yaml`): `black`, `flake8`, `pylint`, `bandit`, `shellcheck`, `shfmt`, OpenAPI/schemas, and `st2-config-gen`.
   - `CI` (`.github/workflows/ci.yaml`) & `Orquesta CI` (`.github/workflows/orquesta-integration-tests.yaml`): Legacy Makefile test suites.
+- **Automated Upstream Sync (`stackstorm-3/agents/.github/workflows/upstream-sync.yaml`)**:
+  - Runs daily at `06:00 UTC` (or manually via `workflow_dispatch` with `auto_merge` toggle and optional `repo` filter) using `scripts/upstream_sync.py`.
+  - Requires repository Actions secret `STACKSTORM3_SYNC_TOKEN` (classic GitHub PAT with `repo` + `workflow` scopes).
+  - Unmodified mirrors fast-forward directly via GitHub's `merge-upstream` API; customized forks (`st2`, `st2-packages`, `stackstorm-k8s`) merge `StackStorm/<repo>:master` into `sync/upstream-master`, open a PR, auto-merge when required checks pass (if `auto_merge` is `true`), or open/update a GitHub Issue on merge conflicts.
 
 ---
 
