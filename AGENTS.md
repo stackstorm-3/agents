@@ -22,7 +22,7 @@ The **`stackstorm-3`** GitHub organization maintains an upstream-ahead fork of S
 | `stackstorm-3/st2packaging-dockerfiles` | `StackStorm/st2packaging-dockerfiles` | Dockerfiles for `packagingbuild`, `packagingtest`, and `packagingrunner` images. |
 | `stackstorm-3/st2-dockerfiles` | `StackStorm/st2-dockerfiles` | One-service-per-container Dockerfiles used by K8s & Docker Compose. |
 | `stackstorm-3/st2packs-dockerfiles` | `StackStorm/st2packs-dockerfiles` | Dockerfiles for `st2packs-builder` and `st2packs-runner`. |
-| `stackstorm-3/stackstorm-k8s` | `StackStorm/stackstorm-k8s` | Kubernetes Helm chart (formerly `stackstorm-ha`); includes merged `StackStorm/stackstorm-k8s#440` (`deps_fix`). |
+| `stackstorm-3/stackstorm-k8s` | `StackStorm/stackstorm-k8s` | Kubernetes Helm chart (formerly `stackstorm-ha`); includes merged `StackStorm/stackstorm-k8s#440` (`deps_fix`) and CircleCI → GitHub Actions E2E migration. |
 | `stackstorm-3/st2web` | `StackStorm/st2web` | StackStorm Web UI. |
 | `stackstorm-3/st2-docker` | `StackStorm/st2-docker` | Docker Compose deployment repo. |
 | `stackstorm-3/agents` | *(original)* | Publishes this `AGENTS.md` project guide for future agents. |
@@ -166,7 +166,7 @@ Layer 4: stackstorm-k8s        (Helm chart; appVersion + values.yaml reference L
 - **`stackstorm-k8s` (Helm chart, formerly `stackstorm-ha`)**:
   - Release **only after** Layer 3 container images for the target version are pushed.
   - `Chart.yaml` sets the chart `version` and `appVersion` (default image tag used across pods); `values.yaml` controls image repositories, tags, and operator dependencies (`external-dns`, `valkey`, MongoDB Community Operator, RabbitMQ Cluster Operator).
-  - Validated via GitHub Actions `Lint` (`helm-lint`, `k8s-lint`), `Unit Tests` (`helm-unittest`), and `E2E Tests` (`k3s`).
+  - Migrated off CircleCI (`.circleci/config.yml` removed) to GitHub Actions: `Lint` (`helm-lint`, `k8s-lint`), `Unit Tests` (`helm-unittest`), and `E2E Tests` (Minikube `v1.35.8`/`v1.36.4`/`v1.37.0` with MongoDB, RabbitMQ, and cert-manager operators).
 - **`st2-docker` (Docker Compose)**:
   - References `st2-dockerfiles` image tags in `docker-compose.yml` and validates via `.github/workflows/st2-docker.yml` (`docker compose config` + smoke tests).
 

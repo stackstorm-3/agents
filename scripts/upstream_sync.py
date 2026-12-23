@@ -170,31 +170,33 @@ def upsert_conflict_issue(
     return created["html_url"]
 
 
-def check_st2_invariants(repo_dir: Path) -> tuple[list[str], list[str]]:
+def check_fork_invariants(repo: str, repo_dir: Path) -> tuple[list[str], list[str]]:
     auto_fixed: list[str] = []
     warnings: list[str] = []
     # Ensure CircleCI directories stay deleted if upstream added files under them
-    for circle_dir in (".circleci", ".circle"):
-        p = repo_dir / circle_dir
-        if p.exists():
-            run(["git", "rm", "-rf", circle_dir], cwd=repo_dir)
-            auto_fixed.append(f"Removed upstream additions under `{circle_dir}/`.")
+    if repo in ("st2", "stackstorm-k8s"):
+        for circle_dir in (".circleci", ".circle"):
+            p = repo_dir / circle_dir
+            if p.exists():
+                run(["git", "rm", "-rf", circle_dir], cwd=repo_dir)
+                auto_fixed.append(f"Removed upstream additions under `{circle_dir}/`.")
 
-    # Check __version__ stamp and stackstorm-3 URLs
-    init_file = repo_dir / "st2common" / "st2common" / "__init__.py"
-    if init_file.exists() and "+st3" not in init_file.read_text(encoding="utf-8"):
-        warnings.append(
-            "`st2common/st2common/__init__.py` does not contain `+st3`—verify version stamp before merging."
-        )
+    if repo == "st2":
+        # Check __version__ stamp and stackstorm-3 URLs
+        init_file = repo_dir / "st2common" / "st2common" / "__init__.py"
+        if init_file.exists() and "+st3" not in init_file.read_text(encoding="utf-8"):
+            warnings.append(
+                "`st2common/st2common/__init__.py` does not contain `+st3`—verify version stamp before merging."
+            )
 
-    req_pants = repo_dir / "requirements-pants.txt"
-    if req_pants.exists():
-        txt = req_pants.read_text(encoding="utf-8")
-        for pkg in ("orquesta", "st2-auth-ldap", "st2-auth-backend-pam", "st2-rbac-backend"):
-            if f"github.com/{UPSTREAM_ORG}/{pkg}" in txt:
-                warnings.append(
-                    f"`requirements-pants.txt` references `{UPSTREAM_ORG}/{pkg}` instead of `{ORG}/{pkg}`."
-                )
+        req_pants = repo_dir / "requirements-pants.txt"
+        if req_pants.exists():
+            txt = req_pants.read_text(encoding="utf-8")
+            for pkg in ("orquesta", "st2-auth-ldap", "st2-auth-backend-pam", "st2-rbac-backend"):
+                if f"github.com/{UPSTREAM_ORG}/{pkg}" in txt:
+                    warnings.append(
+                        f"`requirements-pants.txt` references `{UPSTREAM_ORG}/{pkg}` instead of `{ORG}/{pkg}`."
+                    )
 
     status_proc = run(["git", "status", "--porcelain"], cwd=repo_dir)
     if status_proc.stdout.strip():
@@ -326,7 +328,7 @@ def sync_custom_repo(token: str, repo: str, auto_merge: bool) -> str:
             issue_url = upsert_conflict_issue(token, repo, commits_text, conflict_files)
             return f"custom `{ORG}/{repo}:{branch}` -> CONFLICT (issue: {issue_url})"
 
-        auto_fixed, warnings = check_st2_invariants(repo_dir) if repo == "st2" else ([], [])
+        auto_fixed, warnings = check_fork_invariants(repo, repo_dir)
         run(["git", "push", "--force", "origin", SYNC_BRANCH], cwd=repo_dir)
 
         fix_block = ""
