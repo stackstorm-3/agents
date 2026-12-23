@@ -50,6 +50,10 @@ CUSTOM_REPOS: dict[str, dict[str, Any]] = {
         "branch": "master",
         "required_checks": ["helm-lint", "k8s-lint", "helm-unittest"],
     },
+    "st2docs": {
+        "branch": "master",
+        "required_checks": ["build"],
+    },
 }
 
 SYNC_BRANCH = "sync/upstream-master"
@@ -174,7 +178,7 @@ def check_fork_invariants(repo: str, repo_dir: Path) -> tuple[list[str], list[st
     auto_fixed: list[str] = []
     warnings: list[str] = []
     # Ensure CircleCI directories stay deleted if upstream added files under them
-    if repo in ("st2", "stackstorm-k8s"):
+    if repo in ("st2", "stackstorm-k8s", "st2docs"):
         for circle_dir in (".circleci", ".circle"):
             p = repo_dir / circle_dir
             if p.exists():

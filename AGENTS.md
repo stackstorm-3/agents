@@ -25,6 +25,7 @@ The **`stackstorm-3`** GitHub organization maintains an upstream-ahead fork of S
 | `stackstorm-3/stackstorm-k8s` | `StackStorm/stackstorm-k8s` | Kubernetes Helm chart (formerly `stackstorm-ha`); includes merged `StackStorm/stackstorm-k8s#440` (`deps_fix`) and CircleCI → GitHub Actions E2E migration. |
 | `stackstorm-3/st2web` | `StackStorm/st2web` | StackStorm Web UI. |
 | `stackstorm-3/st2-docker` | `StackStorm/st2-docker` | Docker Compose deployment repo. |
+| `stackstorm-3/st2docs` | `StackStorm/st2docs` | StackStorm documentation; built with Sphinx and published to GitHub Pages via `.github/workflows/docs.yaml`. |
 | `stackstorm-3/agents` | *(original)* | Publishes this `AGENTS.md` project guide for future agents. |
 
 ---
@@ -70,7 +71,7 @@ To clearly distinguish `stackstorm-3` builds from upstream StackStorm releases w
 - **Automated Upstream Sync (`stackstorm-3/agents/.github/workflows/upstream-sync.yaml`)**:
   - Runs daily at `06:00 UTC` (or manually via `workflow_dispatch` with `auto_merge` toggle and optional `repo` filter) using `scripts/upstream_sync.py`.
   - Requires repository Actions secret `STACKSTORM3_SYNC_TOKEN` (classic GitHub PAT with `repo` + `workflow` scopes).
-  - Unmodified mirrors fast-forward directly via GitHub's `merge-upstream` API; customized forks (`st2`, `st2-packages`, `stackstorm-k8s`) merge `StackStorm/<repo>:master` into `sync/upstream-master`, open a PR, auto-merge when required checks pass (if `auto_merge` is `true`), or open/update a GitHub Issue on merge conflicts.
+  - Unmodified mirrors fast-forward directly via GitHub's `merge-upstream` API; customized forks (`st2`, `st2-packages`, `stackstorm-k8s`, `st2docs`) merge `StackStorm/<repo>:master` into `sync/upstream-master`, open a PR, auto-merge when required checks pass (if `auto_merge` is `true`), or open/update a GitHub Issue on merge conflicts.
 
 ---
 
@@ -90,6 +91,7 @@ To clearly distinguish `stackstorm-3` builds from upstream StackStorm releases w
   - `stackstorm-3/st2web`: `package.json` (`"st2_version"`)
   - `stackstorm-3/st2-dockerfiles`: `Makefile` (`ST2_VERSION`, `BASE_IMAGE`, `DOCKER_TAG`)
   - `stackstorm-3/stackstorm-k8s`: `Chart.yaml` (`appVersion`, chart `version`) and `values.yaml` (image tags)
+  - `stackstorm-3/st2docs`: `version.txt` (`3.10dev` on `master`; `3.10` on `v3.10` release branch)
 - **Independent versions** (bump only when their own libraries change):
   - `stackstorm-3/orquesta` (`orquesta/__init__.py`), `st2-auth-backend-pam`, `st2-auth-backend-flat-file`
 
@@ -125,6 +127,7 @@ Layer 1: orquesta, st2-auth-ldap, st2-auth-backend-pam, st2-auth-backend-flat-fi
             ▼
 Layer 2: st2 + st2-packages  ──► .deb / .rpm packages (GitHub Actions + Releases)
          st2web              ──► st2web .deb / .rpm packages (still CircleCI upstream)
+         st2docs             ──► Sphinx HTML docs (GitHub Actions + GitHub Pages)
             │
             ▼
 Layer 3: st2-dockerfiles       (per-service runtime images: st2api, st2auth, st2actionrunner, st2web, ...)
@@ -155,6 +158,9 @@ Layer 4: stackstorm-k8s        (Helm chart; appVersion + values.yaml reference L
 - **`st2web` (Not yet migrated from CircleCI)**:
   - Built with Node `20.8.1`, `lerna`, and `gulp`; version is `st2_version` in `package.json` (`3.10dev` on `master`).
   - Upstream `.circleci/config.yml` builds `.deb`/`.rpm` packages via `Makefile` (`deb` / `rpm` targets) and pushes to PackageCloud (`focal`/`jammy`, `el8`/`el9`). Needs a GitHub Actions migration if releasing custom `st2web` packages under `stackstorm-3`.
+- **`st2docs` (Migrated to GitHub Actions + GitHub Pages)**:
+  - `version.txt` controls which `stackstorm-3/st2` branch `scripts/clone-st2.sh` and `Makefile` pull (`master` for `*dev`, `v<major>.<minor>` for release branches); `scripts/clone-orquesta.sh` pulls `stackstorm-3/orquesta:master`.
+  - Migrated off CircleCI (`.circleci/config.yml` removed) to `.github/workflows/docs.yaml` (`Docs` / `build` + `deploy`), building Sphinx HTML docs and publishing to `https://stackstorm-3.github.io/st2docs/`.
 
 ### Layer 3 — Runtime Container Images (`st2-dockerfiles`, `st2packs-dockerfiles`)
 - **`st2-dockerfiles`** builds the `st2` base image plus 13 service images (`st2actionrunner`, `st2api`, `st2auth`, `st2chatops`, `st2garbagecollector`, `st2notifier`, `st2rulesengine`, `st2scheduler`, `st2sensorcontainer`, `st2timersengine`, `st2web`, `st2workflowengine`).
