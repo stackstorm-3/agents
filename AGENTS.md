@@ -74,6 +74,44 @@ To clearly distinguish `stackstorm-3` builds from upstream StackStorm releases w
 
 ---
 
+## Version Bumping Process
+
+### 1. Files That Store Versions Across `stackstorm-3`
+- **`stackstorm-3/st2`** (must update **all 18** files—`scripts/populate-version.sh` does not overwrite files that already define `__version__`):
+  - `st2common/st2common/__init__.py` (API `/v1/`, `package.meta`, `st2common`)
+  - `st2client/st2client/__init__.py` (`st2 --version`, `st2client` wheel pin in `st2-packages`)
+  - `st2actions/st2actions/__init__.py`, `st2api/st2api/__init__.py`, `st2auth/st2auth/__init__.py`, `st2reactor/st2reactor/__init__.py`, `st2stream/st2stream/__init__.py`, `st2tests/st2tests/__init__.py`
+  - All 10 runners: `contrib/runners/*_runner/*_runner/__init__.py` (`action_chain_runner`, `announcement_runner`, `http_runner`, `inquirer_runner`, `local_runner`, `noop_runner`, `orquesta_runner`, `python_runner`, `remote_runner`, `winrm_runner`)
+  - `CHANGELOG.rst` (release heading & date)
+  - `.github/workflows/build-packages.yaml` (`pkg_release` default)
+- **Sibling repos that track the `st2` release version**:
+  - `stackstorm-3/st2-auth-ldap`: `st2auth_ldap/__init__.py` (`__version__`)
+  - `stackstorm-3/st2-rbac-backend`: `st2rbac_backend/__init__.py` (`__version__`)
+  - `stackstorm-3/st2web`: `package.json` (`"st2_version"`)
+  - `stackstorm-3/st2-dockerfiles`: `Makefile` (`ST2_VERSION`, `BASE_IMAGE`, `DOCKER_TAG`)
+  - `stackstorm-3/stackstorm-k8s`: `Chart.yaml` (`appVersion`, chart `version`) and `values.yaml` (image tags)
+- **Independent versions** (bump only when their own libraries change):
+  - `stackstorm-3/orquesta` (`orquesta/__init__.py`), `st2-auth-backend-pam`, `st2-auth-backend-flat-file`
+
+### 2. Cutting a Release (e.g. `3.10.0+st3`)
+1. **Freeze/release Layer 1 deps first** (if modified): bump/tag `orquesta`, `st2-auth-ldap` (`3.10.0+st3`), `st2-rbac-backend` (`3.10.0+st3`), and `st2-auth-backend-pam`. If `st2` pins specific tags/commits or transitive deps changed, update `requirements*.txt` / `st2*/in-requirements.txt` and regenerate `lockfiles/st2.lock` (`pants generate-lockfiles --resolve=st2`).
+2. **Create release branch in `stackstorm-3/st2`** (e.g. `v3.10` from `master`).
+3. **Bump `st2` version to `3.10.0+st3`** across all 18 `__init__.py` files (dropping `dev`), update `CHANGELOG.rst` from `in development` to `3.10.0+st3 - <Date>`, and verify `Test`, `Lint`, and `Validate Pants Metadata` pass.
+4. **Tag and push `v3.10.0+st3`** (matches `v[0-9]+.[0-9]+.[0-9]+*` in `.github/workflows/build-packages.yaml`). GitHub Actions automatically builds/tests the RPM and publishes it to GitHub Releases.
+5. **Bump downstream layers** in order:
+   - `st2web`: set `"st2_version": "3.10.0+st3"` in `package.json` and build/release `st2web` packages.
+   - `st2-dockerfiles`: update `ST2_VERSION` and build/push runtime images tagged `3.10.0+st3`.
+   - `stackstorm-k8s` / `st2-docker`: update `Chart.yaml` (`appVersion`, chart `version`) and image tags after Layer 3 images are pushed.
+
+### 3. Bumping `master` to the Next Dev Cycle (e.g. `3.11dev+st3`)
+1. On `stackstorm-3/st2:master`, update all 18 `__init__.py` files to `__version__ = "3.11dev+st3"` (keeping `dev` so `st2api/st2api/controllers/root.py` and `st2common/st2common/util/versioning.py` treat `master` as a dev build).
+2. Add a fresh `in development` section at the top of `CHANGELOG.rst`.
+3. Reset `pkg_release` default in `.github/workflows/build-packages.yaml` to `'1.st3'`.
+4. Bump `st2auth_ldap/__init__.py`, `st2rbac_backend/__init__.py`, and `st2web/package.json` (`st2_version`) to `"3.11dev+st3"` (or `"3.11dev"` if untouched).
+5. For patch releases (e.g. `3.10.1+st3`), cherry-pick fixes onto the `v3.10` branch, bump all 18 `__init__.py` files + `CHANGELOG.rst`, and push tag `v3.10.1+st3` (leave `master` on `3.11dev+st3`).
+
+---
+
 ## End-to-End Release Cycle (All Repositories)
 
 Repositories must be built/released in dependency order from bottom to top:
