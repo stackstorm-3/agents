@@ -74,6 +74,66 @@ To clearly distinguish `stackstorm-3` builds from upstream StackStorm releases w
 
 ---
 
+## End-to-End Release Cycle (All Repositories)
+
+Repositories must be built/released in dependency order from bottom to top:
+
+```text
+Layer 0: st2packaging-dockerfiles
+            │ (build/test OS containers: rockylinux10, rockylinux9, jammy, noble)
+            ▼
+Layer 1: orquesta, st2-auth-ldap, st2-auth-backend-pam, st2-auth-backend-flat-file, st2-rbac-backend
+            │ (pulled by st2 / st2-packages via git URLs & lockfiles/st2.lock)
+            ▼
+Layer 2: st2 + st2-packages  ──► .deb / .rpm packages (GitHub Actions + Releases)
+         st2web              ──► st2web .deb / .rpm packages (still CircleCI upstream)
+            │
+            ▼
+Layer 3: st2-dockerfiles       (per-service runtime images: st2api, st2auth, st2actionrunner, st2web, ...)
+         st2packs-dockerfiles  (st2packs:builder / st2packs:runtime pack init images)
+            │
+            ▼
+Layer 4: stackstorm-k8s        (Helm chart; appVersion + values.yaml reference Layer 3 image tags)
+         st2-docker            (Docker Compose; references Layer 3 image tags)
+```
+
+### Layer 0 — Build Harness Containers (`stackstorm-3/st2packaging-dockerfiles`)
+- Defines `packagingbuild/{jammy,noble,rockylinux9,rockylinux10}`, `packagingtest/{jammy,noble,rockylinux9,rockylinux10}`, and `packagingrunner`.
+- Only needs rebuilding when supported OS distros, Python versions, or OS-level build dependencies change. Currently has no GitHub Actions workflow (upstream publishes `stackstorm/packaging*` to Docker Hub).
+
+### Layer 1 — Core Python Libraries & Auth/RBAC Backends
+- Repos: `orquesta`, `st2-auth-ldap`, `st2-auth-backend-pam`, `st2-auth-backend-flat-file`, `st2-rbac-backend`.
+- Any changes here must be merged to `master` **before** cutting an `st2` release that depends on them.
+- `stackstorm-3/st2` pulls `orquesta`, `st2-auth-ldap`, `st2-auth-backend-pam`, and `st2-rbac-backend` from `https://github.com/stackstorm-3/<repo>.git` (`requirements.txt`, `requirements-pants.txt`, `st2*/in-requirements.txt`, `contrib/runners/orquesta_runner/in-requirements.txt`, `lockfiles/st2.lock`).
+- `stackstorm-3/st2-packages` also pins `st2-auth-backend-pam` from `stackstorm-3` in `packages/st2/in-requirements.txt`.
+- If transitive dependencies or pinned revisions change in these repos, update/regenerate `lockfiles/st2.lock` in `st2` so Pants `Test` and `Lint` remain valid.
+
+### Layer 2 — OS Packages (`st2` + `st2-packages`, and `st2web`)
+- **`st2` + `st2-packages` (Migrated to GitHub Actions)**:
+  1. Ensure Layer 1 repos and `st2` `master` pass `Test`, `Lint`, and `Validate Pants Metadata`.
+  2. For a dev/snapshot RPM, dispatch `.github/workflows/build-packages.yaml` on `master` (`3.10dev+st3`, release `1.st3`).
+  3. For a real release, create a release branch/tag (e.g. `v3.10.0+st3`), bump `__version__` in all 18 `__init__.py` files from `3.10dev+st3` to `3.10.0+st3`, and push tag `v3.10.0+st3`.
+  4. `Build Packages` builds/tests the packages using `stackstorm-3/st2-packages` and attaches `.rpm`/`.deb` assets to the GitHub Release.
+- **`st2web` (Not yet migrated from CircleCI)**:
+  - Built with Node `20.8.1`, `lerna`, and `gulp`; version is `st2_version` in `package.json` (`3.10dev` on `master`).
+  - Upstream `.circleci/config.yml` builds `.deb`/`.rpm` packages via `Makefile` (`deb` / `rpm` targets) and pushes to PackageCloud (`focal`/`jammy`, `el8`/`el9`). Needs a GitHub Actions migration if releasing custom `st2web` packages under `stackstorm-3`.
+
+### Layer 3 — Runtime Container Images (`st2-dockerfiles`, `st2packs-dockerfiles`)
+- **`st2-dockerfiles`** builds the `st2` base image plus 13 service images (`st2actionrunner`, `st2api`, `st2auth`, `st2chatops`, `st2garbagecollector`, `st2notifier`, `st2rulesengine`, `st2scheduler`, `st2sensorcontainer`, `st2timersengine`, `st2web`, `st2workflowengine`).
+  - Upstream still uses `.circleci/config.yml` + `Makefile` (currently supports `3.8`/`3.9` on `ubuntu:focal`/`ubuntu:jammy`, installs `st2` and `st2web` `.deb`s from PackageCloud, and pushes to `docker.io/stackstorm/*`).
+  - To build `stackstorm-3` `3.10+` images, `st2-dockerfiles` must be updated for `3.10` / `+st3` in `Makefile`, `determine_needed_tags.sh`, and `base/Dockerfile` / `st2web/Dockerfile` (installing packages from `stackstorm-3` GitHub Releases or an internal repo instead of StackStorm's PackageCloud, and pushing to your target registry such as `ghcr.io/stackstorm-3/*`).
+- **`st2packs-dockerfiles`** builds `st2packs:builder` and `st2packs:runtime` via `Makefile` (no CI workflow yet) for Kubernetes pack installation/runtime initContainers.
+
+### Layer 4 — Deployment Orchestration (`stackstorm-k8s`, `st2-docker`)
+- **`stackstorm-k8s` (Helm chart, formerly `stackstorm-ha`)**:
+  - Release **only after** Layer 3 container images for the target version are pushed.
+  - `Chart.yaml` sets the chart `version` and `appVersion` (default image tag used across pods); `values.yaml` controls image repositories, tags, and operator dependencies (`external-dns`, `valkey`, MongoDB Community Operator, RabbitMQ Cluster Operator).
+  - Validated via GitHub Actions `Lint` (`helm-lint`, `k8s-lint`), `Unit Tests` (`helm-unittest`), and `E2E Tests` (`k3s`).
+- **`st2-docker` (Docker Compose)**:
+  - References `st2-dockerfiles` image tags in `docker-compose.yml` and validates via `.github/workflows/st2-docker.yml` (`docker compose config` + smoke tests).
+
+---
+
 ## Maintainer Checklist for Future Agents
 1. **Syncing from upstream `StackStorm/*`**:
    - Merge upstream changes into `stackstorm-3/*` (never overwrite `master`).
