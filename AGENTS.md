@@ -22,9 +22,9 @@ The **`stackstorm-3`** GitHub organization maintains an upstream-ahead fork of S
 | `stackstorm-3/st2packaging-dockerfiles` | `StackStorm/st2packaging-dockerfiles` | Dockerfiles for `packagingbuild`, `packagingtest`, and `packagingrunner` images; published to `ghcr.io/stackstorm-3/*` via `.github/workflows/docker.yaml`. |
 | `stackstorm-3/st2-dockerfiles` | `StackStorm/st2-dockerfiles` | One-service-per-container Dockerfiles updated for `3.10`/`+st3`, non-PackageCloud installs, and `ghcr.io/stackstorm-3/*` (`3.10dev-st3` tag) via `.github/workflows/docker.yaml`. |
 | `stackstorm-3/st2packs-dockerfiles` | `StackStorm/st2packs-dockerfiles` | Dockerfiles for `st2packs` (`builder`/`runtime`), published to `ghcr.io/stackstorm-3/st2packs` via `.github/workflows/docker.yaml`. |
-| `stackstorm-3/stackstorm-k8s` | `StackStorm/stackstorm-k8s` | Kubernetes Helm chart (formerly `stackstorm-ha`); includes merged `StackStorm/stackstorm-k8s#440` (`deps_fix`) and CircleCI → GitHub Actions E2E migration. |
+| `stackstorm-3/stackstorm-k8s` | `StackStorm/stackstorm-k8s` | Kubernetes Helm chart (formerly `stackstorm-ha`); includes merged `StackStorm/stackstorm-k8s#440` (`deps_fix`), CircleCI → GHA E2E migration, and `ghcr.io/stackstorm-3/*` (`3.10dev-st3`). |
 | `stackstorm-3/st2web` | `StackStorm/st2web` | StackStorm Web UI; stamped `3.10dev+st3` (`1.st3`), CircleCI removed, builds `el10`/`el9`/`jammy`/`noble` packages via `.github/workflows/build-packages.yaml`. |
-| `stackstorm-3/st2-docker` | `StackStorm/st2-docker` | Docker Compose deployment repo. |
+| `stackstorm-3/st2-docker` | `StackStorm/st2-docker` | Docker Compose deployment repo; updated to `ghcr.io/stackstorm-3/*` (`3.10dev-st3`, `st2chatops` commented out). |
 | `stackstorm-3/st2docs` | `StackStorm/st2docs` | StackStorm documentation; built with Sphinx and published to GitHub Pages via `.github/workflows/docs.yaml`. |
 | `stackstorm-3/agents` | *(original)* | Publishes this `AGENTS.md` project guide for future agents. |
 
@@ -110,7 +110,7 @@ To clearly distinguish `stackstorm-3` builds from upstream StackStorm releases w
 - **Automated Upstream Sync (`stackstorm-3/agents/.github/workflows/upstream-sync.yaml`)**:
   - Runs daily at `06:00 UTC` (or manually via `workflow_dispatch` with `auto_merge` toggle and optional `repo` filter) using `scripts/upstream_sync.py`.
   - Requires repository Actions secret `STACKSTORM3_SYNC_TOKEN` (classic GitHub PAT with `repo` + `workflow` scopes).
-  - Unmodified mirrors fast-forward directly via GitHub's `merge-upstream` API; customized forks (`st2`, `st2-packages`, `st2web`, `st2-dockerfiles`, `st2packs-dockerfiles`, `st2packaging-dockerfiles`, `stackstorm-k8s`, `st2docs`) merge `StackStorm/<repo>:master` into `sync/upstream-master`, open a PR, auto-merge when required checks pass (if `auto_merge` is `true`), or open/update a GitHub Issue on merge conflicts.
+  - Unmodified mirrors (`orquesta`, `st2-auth-ldap`, `st2-auth-backend-pam`, `st2-auth-backend-flat-file`, `st2-rbac-backend` — all with active GitHub Actions workflows) fast-forward directly via GitHub's `merge-upstream` API; customized forks (`st2`, `st2-packages`, `st2web`, `st2-dockerfiles`, `st2packs-dockerfiles`, `st2packaging-dockerfiles`, `stackstorm-k8s`, `st2-docker`, `st2docs`) merge `StackStorm/<repo>:master` into `sync/upstream-master`, open a PR, auto-merge when required checks pass (if `auto_merge` is `true`), or open/update a GitHub Issue on merge conflicts.
 
 ---
 
@@ -174,10 +174,10 @@ Layer 4: stackstorm-k8s        (Helm chart; appVersion + values.yaml reference L
 ### Layer 4 — Deployment Orchestration (`stackstorm-k8s`, `st2-docker`)
 - **`stackstorm-k8s` (Helm chart, formerly `stackstorm-ha`)**:
   - Release **only after** Layer 3 container images for the target version are pushed.
-  - `Chart.yaml` sets the chart `version` and `appVersion` (default image tag used across pods); `values.yaml` controls image repositories, tags, and operator dependencies (`external-dns`, `valkey`, MongoDB Community Operator, RabbitMQ Cluster Operator).
-  - Migrated off CircleCI (`.circleci/config.yml` removed) to GitHub Actions: `Lint` (`helm-lint`, `k8s-lint`), `Unit Tests` (`helm-unittest`), and `E2E Tests` (Minikube `v1.35.8`/`v1.36.4`/`v1.37.0` with MongoDB, RabbitMQ, and cert-manager operators).
+  - `Chart.yaml` sets the chart `version` (`1.1.7`) and `appVersion` (`3.10dev-st3`, driving `image.tag`); `values.yaml` sets `image.repository: "ghcr.io/stackstorm-3"` and operator dependencies (`external-dns`, `valkey`, MongoDB Community Operator, RabbitMQ Cluster Operator).
+  - Migrated off CircleCI (`.circleci/config.yml` removed) to GitHub Actions: `Lint` (`helm-lint`, `k8s-lint`), `Unit Tests` (`helm-unittest`), and `E2E Tests` (Minikube `v1.35.8`/`v1.36.4`/`v1.37.0` with MongoDB, RabbitMQ, and cert-manager operators; anonymous Minikube pulls require GHCR packages to be set Public).
 - **`st2-docker` (Docker Compose)**:
-  - References `st2-dockerfiles` image tags in `docker-compose.yml` and validates via `.github/workflows/st2-docker.yml` (`docker compose config` + smoke tests).
+  - References `ghcr.io/stackstorm-3/*` (`3.10dev-st3`, `st2chatops` commented out) in `docker-compose.yml` and `tests/st2tests.yaml`, and validates via `.github/workflows/st2-docker.yml` (`docker compose config` + smoke tests).
 
 ---
 

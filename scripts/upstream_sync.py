@@ -23,7 +23,6 @@ MIRROR_REPOS = [
     "st2-auth-backend-pam",
     "st2-auth-backend-flat-file",
     "st2-rbac-backend",
-    "st2-docker",
 ]
 
 # Custom forks where upstream changes are merged via PR on sync/upstream-master.
@@ -77,6 +76,10 @@ CUSTOM_REPOS: dict[str, dict[str, Any]] = {
     "stackstorm-k8s": {
         "branch": "master",
         "required_checks": ["helm-lint", "k8s-lint", "helm-unittest"],
+    },
+    "st2-docker": {
+        "branch": "master",
+        "required_checks": ["docker-compose-lint"],
     },
     "st2docs": {
         "branch": "master",
