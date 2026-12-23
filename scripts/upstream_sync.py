@@ -23,10 +23,6 @@ MIRROR_REPOS = [
     "st2-auth-backend-pam",
     "st2-auth-backend-flat-file",
     "st2-rbac-backend",
-    "st2packaging-dockerfiles",
-    "st2-dockerfiles",
-    "st2packs-dockerfiles",
-    "st2web",
     "st2-docker",
 ]
 
@@ -45,6 +41,38 @@ CUSTOM_REPOS: dict[str, dict[str, Any]] = {
     "st2-packages": {
         "branch": "master",
         "required_checks": [],
+    },
+    "st2web": {
+        "branch": "master",
+        "required_checks": [
+            "Lint, Unit Tests & Build",
+            "Build & Test Package (el10)",
+            "Build & Test Package (el9)",
+            "Build & Test Package (jammy)",
+            "Build & Test Package (noble)",
+        ],
+    },
+    "st2-dockerfiles": {
+        "branch": "master",
+        "required_checks": ["Build & Push (jammy)"],
+    },
+    "st2packs-dockerfiles": {
+        "branch": "master",
+        "required_checks": ["Build & Push st2packs Images"],
+    },
+    "st2packaging-dockerfiles": {
+        "branch": "master",
+        "required_checks": [
+            "Build & Push packagingbuild (rockylinux10)",
+            "Build & Push packagingbuild (rockylinux9)",
+            "Build & Push packagingbuild (jammy)",
+            "Build & Push packagingbuild (noble)",
+            "Build & Push packagingtest (rockylinux10)",
+            "Build & Push packagingtest (rockylinux9)",
+            "Build & Push packagingtest (jammy)",
+            "Build & Push packagingtest (noble)",
+            "Build & Push packagingrunner",
+        ],
     },
     "stackstorm-k8s": {
         "branch": "master",
@@ -178,12 +206,26 @@ def check_fork_invariants(repo: str, repo_dir: Path) -> tuple[list[str], list[st
     auto_fixed: list[str] = []
     warnings: list[str] = []
     # Ensure CircleCI directories stay deleted if upstream added files under them
-    if repo in ("st2", "stackstorm-k8s", "st2docs"):
+    if repo in (
+        "st2",
+        "stackstorm-k8s",
+        "st2docs",
+        "st2web",
+        "st2-dockerfiles",
+        "st2packs-dockerfiles",
+        "st2packaging-dockerfiles",
+    ):
         for circle_dir in (".circleci", ".circle"):
             p = repo_dir / circle_dir
             if p.exists():
                 run(["git", "rm", "-rf", circle_dir], cwd=repo_dir)
                 auto_fixed.append(f"Removed upstream additions under `{circle_dir}/`.")
+    elif repo == "st2-packages":
+        # Keep .circle/ (used by st2's build-packages.yaml), only remove .circleci/
+        p = repo_dir / ".circleci"
+        if p.exists():
+            run(["git", "rm", "-rf", ".circleci"], cwd=repo_dir)
+            auto_fixed.append("Removed upstream additions under `.circleci/`.")
 
     if repo == "st2":
         # Check __version__ stamp and stackstorm-3 URLs
@@ -201,6 +243,13 @@ def check_fork_invariants(repo: str, repo_dir: Path) -> tuple[list[str], list[st
                     warnings.append(
                         f"`requirements-pants.txt` references `{UPSTREAM_ORG}/{pkg}` instead of `{ORG}/{pkg}`."
                     )
+
+    if repo == "st2web":
+        pkg_json = repo_dir / "package.json"
+        if pkg_json.exists() and "+st3" not in pkg_json.read_text(encoding="utf-8"):
+            warnings.append(
+                "`package.json` does not contain `+st3` in `st2_version`—verify version stamp before merging."
+            )
 
     status_proc = run(["git", "status", "--porcelain"], cwd=repo_dir)
     if status_proc.stdout.strip():
