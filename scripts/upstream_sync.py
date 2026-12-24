@@ -22,7 +22,6 @@ MIRROR_REPOS = [
     "st2-auth-ldap",
     "st2-auth-backend-pam",
     "st2-auth-backend-flat-file",
-    "st2-rbac-backend",
 ]
 
 # Custom forks where upstream changes are merged via PR on sync/upstream-master.
@@ -40,6 +39,14 @@ CUSTOM_REPOS: dict[str, dict[str, Any]] = {
     "st2-packages": {
         "branch": "master",
         "required_checks": [],
+    },
+    "st2-rbac-backend": {
+        "branch": "master",
+        "required_checks": [
+            "build-and-test-python (3.10)",
+            "build-and-test-python (3.11)",
+            "build-and-test-python (3.12)",
+        ],
     },
     "st2web": {
         "branch": "master",

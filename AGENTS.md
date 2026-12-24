@@ -17,7 +17,7 @@ The **`stackstorm-3`** GitHub organization maintains an upstream-ahead fork of S
 | `stackstorm-3/st2-auth-ldap` | `StackStorm/st2-auth-ldap` | LDAP auth backend; `st2` pulls from `stackstorm-3`. |
 | `stackstorm-3/st2-auth-backend-pam` | `StackStorm/st2-auth-backend-pam` | PAM auth backend; `st2` and `st2-packages` pull from `stackstorm-3`. |
 | `stackstorm-3/st2-auth-backend-flat-file` | `StackStorm/st2-auth-backend-flat-file` | Flat-file auth backend. |
-| `stackstorm-3/st2-rbac-backend` | `StackStorm/st2-rbac-backend` | RBAC backend; `st2` pulls from `stackstorm-3`. |
+| `stackstorm-3/st2-rbac-backend` | `StackStorm/st2-rbac-backend` | RBAC backend; `st2` pulls from `stackstorm-3`; `Makefile` points to `stackstorm-3/st2.git` and unit tests updated for `ActionExecutionDB.liveaction_id`. |
 | `stackstorm-3/st2-packages` | `StackStorm/st2-packages` | RPM/DEB spec & Docker Compose build/test harness used by `.github/workflows/build-packages.yaml`; mirrors PR `#6403` unrooting (`User=st2`, `st2-setup-sudo`) and removes unused `.circleci/config.yml` (keeping `.circle/`). |
 | `stackstorm-3/st2packaging-dockerfiles` | `StackStorm/st2packaging-dockerfiles` | Dockerfiles for `packagingbuild`, `packagingtest`, and `packagingrunner` images; published to `ghcr.io/stackstorm-3/*` via `.github/workflows/docker.yaml`. |
 | `stackstorm-3/st2-dockerfiles` | `StackStorm/st2-dockerfiles` | One-service-per-container Dockerfiles updated for `3.10`/`+st3`, non-PackageCloud installs, and `ghcr.io/stackstorm-3/*` (`3.10dev-st3` tag) via `.github/workflows/docker.yaml`. |
@@ -110,7 +110,7 @@ To clearly distinguish `stackstorm-3` builds from upstream StackStorm releases w
 - **Automated Upstream Sync (`stackstorm-3/agents/.github/workflows/upstream-sync.yaml`)**:
   - Runs daily at `06:00 UTC` (or manually via `workflow_dispatch` with `auto_merge` toggle and optional `repo` filter) using `scripts/upstream_sync.py`.
   - Requires repository Actions secret `STACKSTORM3_SYNC_TOKEN` (classic GitHub PAT with `repo` + `workflow` scopes).
-  - Unmodified mirrors (`orquesta`, `st2-auth-ldap`, `st2-auth-backend-pam`, `st2-auth-backend-flat-file`, `st2-rbac-backend` — all with active GitHub Actions workflows) fast-forward directly via GitHub's `merge-upstream` API; customized forks (`st2`, `st2-packages`, `st2web`, `st2-dockerfiles`, `st2packs-dockerfiles`, `st2packaging-dockerfiles`, `stackstorm-k8s`, `st2-docker`, `st2docs`) merge `StackStorm/<repo>:master` into `sync/upstream-master`, open a PR, auto-merge when required checks pass (if `auto_merge` is `true`), or open/update a GitHub Issue on merge conflicts.
+  - Unmodified mirrors (`orquesta`, `st2-auth-ldap`, `st2-auth-backend-pam`, `st2-auth-backend-flat-file` — all with active GitHub Actions workflows) fast-forward directly via GitHub's `merge-upstream` API; customized forks (`st2`, `st2-packages`, `st2-rbac-backend`, `st2web`, `st2-dockerfiles`, `st2packs-dockerfiles`, `st2packaging-dockerfiles`, `stackstorm-k8s`, `st2-docker`, `st2docs`) merge `StackStorm/<repo>:master` into `sync/upstream-master`, open a PR, auto-merge when required checks pass (if `auto_merge` is `true`), or open/update a GitHub Issue on merge conflicts.
 
 ---
 
@@ -147,6 +147,7 @@ Layer 4: stackstorm-k8s        (Helm chart; appVersion + values.yaml reference L
 - Any changes here must be merged to `master` **before** cutting an `st2` release that depends on them.
 - `stackstorm-3/st2` pulls `orquesta`, `st2-auth-ldap`, `st2-auth-backend-pam`, and `st2-rbac-backend` from `https://github.com/stackstorm-3/<repo>.git` (`requirements.txt`, `requirements-pants.txt`, `st2*/in-requirements.txt`, `contrib/runners/orquesta_runner/in-requirements.txt`, `lockfiles/st2.lock`).
 - `stackstorm-3/st2-packages` also pins `st2-auth-backend-pam` from `stackstorm-3` in `packages/st2/in-requirements.txt`.
+- `stackstorm-3/st2-rbac-backend` points `Makefile` (`ST2_REPO_URL`) to `stackstorm-3/st2.git` and updates execution/inquiry/endpoint RBAC unit tests for `ActionExecutionDB.liveaction_id` (passing `lint-and-unit-tests` across Python 3.10–3.12).
 - If transitive dependencies or pinned revisions change in these repos, update/regenerate `lockfiles/st2.lock` in `st2` so Pants `Test` and `Lint` remain valid.
 
 ### Layer 2 — OS Packages (`st2` + `st2-packages`, `st2web`, and `st2docs`)
