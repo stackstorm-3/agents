@@ -329,7 +329,7 @@ def sync_custom_repo(token: str, repo: str, auto_merge: bool) -> str:
     branch = cfg["branch"]
     required_checks: list[str] = cfg["required_checks"]
 
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo_dir = Path(tmp) / repo
         origin_url = f"https://x-access-token:{token}@github.com/{ORG}/{repo}.git"
         upstream_url = f"https://github.com/{UPSTREAM_ORG}/{repo}.git"
